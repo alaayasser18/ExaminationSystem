@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IInstructorAuthRepository, InstructorAuthRepository>();
+        services.AddScoped<IInstructorCourseRepository, InstructorCourseRepository>();
 
         return services;
     }

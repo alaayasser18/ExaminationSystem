@@ -300,6 +300,59 @@ Response (`200 OK`):
 
 ---
 
+### `GET /api/instructor/{instructorId}/courses`
+
+Retrieves only the courses assigned to the specified instructor, enriched with course descriptions and distinct enrolled student counts.
+
+> **Demonstration-Only Note:** The `instructorId` is obtained from the `POST /api/instructor/login` response. No JWT or authorization checks are enforced.
+
+#### Route Parameter
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `instructorId` | `int` | Yes | Positive integer identifying the instructor. |
+
+#### Required Stored Procedures & Strategy
+
+- `dbo.sp_Report_Instructor_Courses` — Returns `CourseID`, `CourseName`, and `NumberOfStudents` (count of distinct students enrolled in each course via `dbo.Student_Course`, not students assigned per instructor) ordered by `CourseName`. Raises SQL error `50042` if the instructor does not exist.
+- `dbo.sp_Course_Select` (via shared `ICourseRepository`) — Called **once** only when the instructor has assigned courses to attach `Description` without N+1 queries.
+
+#### Example Response (`GET /api/instructor/2/courses` — `200 OK`)
+
+```json
+[
+  {
+    "courseId": 1,
+    "courseName": "C# Programming Fundamentals",
+    "description": "Learn C# syntax, variables, control structures, methods, and object-oriented programming.",
+    "numberOfStudents": 30
+  },
+  {
+    "courseId": 2,
+    "courseName": "Object-Oriented Programming",
+    "description": "Understand encapsulation, inheritance, polymorphism, and abstraction using C#.",
+    "numberOfStudents": 30
+  }
+]
+```
+
+If an existing instructor has no assigned courses (e.g. `GET /api/instructor/12/courses`), the endpoint returns `200 OK` with `[]`.
+
+#### HTTP Status Codes
+
+- `200 OK` — Returns the instructor's assigned courses (or `[]` if none).
+- `400 Bad Request` — `instructorId` is `0`, negative, non-integer, or exceeds `INT` range.
+- `404 Not Found` — Instructor does not exist (`ProblemDetails`).
+- `500 Internal Server Error` — Unexpected application or database error (`ProblemDetails`).
+
+#### Local Swagger Testing
+
+1. Run `dotnet run --project ExaminationSystem.API`.
+2. Open `http://localhost:5115/swagger/index.html`.
+3. Expand `GET /api/instructor/{instructorId}/courses`, click **Try it out**, and test with `1`, `2`, `12` (`[]`), `99999` (`404`), and `0` (`400`).
+
+---
+
 ## Git Collaboration Workflow
 
 - `main` — Protected integration branch with stable, reviewed code.

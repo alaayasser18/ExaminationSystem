@@ -20,6 +20,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<IInstructorAuthService, InstructorAuthService>();
+        services.AddScoped<IInstructorCourseService, InstructorCourseService>();
 
         return services;
     }
