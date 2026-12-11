@@ -195,7 +195,108 @@ Temporary development-only integration smoke-test endpoint that retrieves all co
 **Current Implementation Limitations:**
 - Authentication and Authorization (JWT) are not implemented yet.
 - `GET /api/courses` is unauthenticated for local development smoke testing only and should not be treated as production-ready.
-- Instructor, Student, Exam, Question, and Report endpoints are planned for upcoming phases.
+- Student, Exam, Question, and Report endpoints are planned for upcoming phases.
+
+---
+
+### `POST /api/instructor/login`
+
+Name-based instructor identification endpoint backed by `dbo.sp_Instructor_Login`.
+
+> **Academic Demonstration Limitation:** This endpoint identifies an instructor by name (with optional `instructorId` disambiguation) for local academic demonstration only. It does **not** verify passwords, issue JWT tokens, or enforce authorization.
+
+#### Request Body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `instructorName` | `string` | Yes | Instructor name (trimmed; 1–100 characters after trimming). |
+| `instructorId` | `int?` | No | Optional positive integer used to disambiguate duplicate instructor names. |
+
+#### Scenario A — Unique Instructor (`200 OK`)
+
+Request:
+```json
+{
+  "instructorName": "Aya"
+}
+```
+
+Response (`200 OK`):
+```json
+{
+  "instructorId": 12,
+  "instructorName": "Aya",
+  "departmentId": 13
+}
+```
+
+#### Scenario B — Duplicate Instructor Names (`409 Conflict`)
+
+When multiple instructors share the same name, the API returns RFC 7807 `ProblemDetails` with a `candidates` extension array:
+
+Request:
+```json
+{
+  "instructorName": "Rami"
+}
+```
+
+Response (`409 Conflict`):
+```json
+{
+  "title": "Multiple instructors found",
+  "status": 409,
+  "detail": "Please select the correct instructor.",
+  "instance": "/api/instructor/login",
+  "candidates": [
+    {
+      "instructorId": 1,
+      "instructorName": "Rami",
+      "departmentId": 1
+    },
+    {
+      "instructorId": 6,
+      "instructorName": "Rami",
+      "departmentId": 4
+    }
+  ]
+}
+```
+
+#### Scenario C — Resolve Duplicate Name (`200 OK`)
+
+The frontend prompts the user to pick one candidate and resends the request with `instructorId` (the backend verifies that `instructorId` belongs to the matching name results from `dbo.sp_Instructor_Login`):
+
+Request:
+```json
+{
+  "instructorName": "Rami",
+  "instructorId": 6
+}
+```
+
+Response (`200 OK`):
+```json
+{
+  "instructorId": 6,
+  "instructorName": "Rami",
+  "departmentId": 4
+}
+```
+
+#### HTTP Status Codes
+
+- `200 OK` — Instructor uniquely identified (or resolved via `instructorId`).
+- `400 Bad Request` — Missing, empty, whitespace-only, or >100-character `instructorName`, `instructorId <= 0`, or malformed JSON.
+- `404 Not Found` — No instructor matches `instructorName`, or `instructorId` does not match any candidate for that name.
+- `409 Conflict` — Multiple instructors match `instructorName`; `candidates` extension lists all matching records.
+- `500 Internal Server Error` — Unexpected application or database error (`ProblemDetails`).
+
+#### Local Swagger Testing
+
+1. Run `dotnet run --project ExaminationSystem.API`.
+2. Open `http://localhost:5115/swagger/index.html`.
+3. Expand `POST /api/instructor/login`, click **Try it out**, and test with `"Aya"` (`200`), `"Rami"` (`409`), and `"Rami"` + `6` (`200`).
 
 ---
 
