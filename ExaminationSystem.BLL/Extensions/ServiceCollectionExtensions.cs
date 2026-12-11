@@ -1,0 +1,23 @@
+using ExaminationSystem.BLL.Interfaces.Shared;
+using ExaminationSystem.BLL.Services.Shared;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ExaminationSystem.BLL.Extensions;
+
+/// <summary>
+/// Dependency injection registration extensions for the Business Logic Layer (BLL).
+/// </summary>
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers Business Logic Layer services.
+    /// </summary>
+    /// <param name="services">The service collection to configure.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> for chaining.</returns>
+    public static IServiceCollection AddBusinessServices(this IServiceCollection services)
+    {
+        services.AddScoped<ICourseService, CourseService>();
+
+        return services;
+    }
+}

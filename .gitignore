@@ -1,0 +1,74 @@
+## Visual Studio & .NET
+.vs/
+bin/
+obj/
+out/
+Publish/
+artifacts/
+
+# User-specific Visual Studio files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Build results & caches
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.Cache
+*.log
+*.tlog
+
+# NuGet packages
+*.nupkg
+*.snupkg
+**/packages/*
+!**/packages/build/
+project.lock.json
+project.fragment.lock.json
+
+# Test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+
+# Database backup and local data files
+*.bak
+*.mdf
+*.ldf
+*.ndf
+
+# Local secrets & private configuration files
+secrets.json
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.local.json
+*.pfx
+*.key
+*.pem
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

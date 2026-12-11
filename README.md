@@ -1,1 +1,211 @@
-# ExaminationSystem
+# Examination System — Backend API
+
+Backend REST API for the **ITI Online Examination System**, built with **ASP.NET Core Web API (.NET 9)**, **ADO.NET (`Microsoft.Data.SqlClient`)**, and **Microsoft SQL Server** using an N-Tier Layered Architecture.
+
+> **Current Status (Phase 2):** Database connectivity, 15 shared entity models, and the first shared smoke-test endpoint (`GET /api/courses` backed by `dbo.sp_Course_Select`) are implemented. Authentication/JWT, Instructor/Student feature endpoints, and reports are intentionally not implemented yet.
+
+---
+
+## Technology Stack
+
+- **Framework:** .NET 9 (`net9.0`)
+- **Language:** C#
+- **Web API:** ASP.NET Core Web API
+- **Database:** Microsoft SQL Server (`ExaminationSystem`)
+- **Data Access:** ADO.NET (`Microsoft.Data.SqlClient` `6.1.8`) + Existing Stored Procedures
+- **API Documentation:** `Microsoft.AspNetCore.OpenApi` (`9.0.23`) + Swagger UI (`Swashbuckle.AspNetCore.SwaggerUI` `9.0.6`)
+- **DI / Configuration Abstractions:** `Microsoft.Extensions.DependencyInjection.Abstractions` (`9.0.21`), `Microsoft.Extensions.Configuration.Abstractions` (`9.0.21`)
+- **IDE:** Visual Studio 2022
+- **Version Control:** Git & GitHub
+
+---
+
+## Solution Structure
+
+```text
+ExaminationSystem.API/
+│
+├── ExaminationSystem.API.sln
+├── .gitignore
+├── README.md
+│
+├── ExaminationSystem.API/                 # Presentation Layer (ASP.NET Core Web API)
+│   ├── Controllers/
+│   │   ├── Instructor/
+│   │   ├── Student/
+│   │   └── Shared/
+│   ├── Middleware/
+│   ├── Extensions/
+│   ├── Properties/
+│   ├── Program.cs
+│   ├── appsettings.json
+│   └── appsettings.Development.json
+│
+├── ExaminationSystem.BLL/                 # Business Logic Layer (Class Library)
+│   ├── Interfaces/
+│   │   ├── Instructor/
+│   │   ├── Student/
+│   │   └── Shared/
+│   ├── Services/
+│   │   ├── Instructor/
+│   │   ├── Student/
+│   │   └── Shared/
+│   ├── DTOs/
+│   │   ├── Instructor/
+│   │   │   ├── Requests/
+│   │   │   └── Responses/
+│   │   ├── Student/
+│   │   │   ├── Requests/
+│   │   │   └── Responses/
+│   │   └── Shared/
+│   │       ├── Requests/
+│   │       └── Responses/
+│   ├── Validators/
+│   ├── Exceptions/
+│   ├── Mapping/
+│   └── Extensions/
+│       └── ServiceCollectionExtensions.cs
+│
+├── ExaminationSystem.DAL/                 # Data Access Layer (Class Library)
+│   ├── Interfaces/
+│   │   ├── Instructor/
+│   │   ├── Student/
+│   │   └── Shared/
+│   ├── Repositories/
+│   │   ├── Instructor/
+│   │   ├── Student/
+│   │   └── Shared/
+│   ├── Data/
+│   │   ├── IDbConnectionFactory.cs
+│   │   └── DbConnectionFactory.cs
+│   └── Extensions/
+│       └── ServiceCollectionExtensions.cs
+│
+└── ExaminationSystem.Models/              # Shared Models Layer (Class Library)
+    └── Entities/
+```
+
+---
+
+## Layer Responsibilities
+
+- **ExaminationSystem.API (Presentation Layer):**
+  HTTP requests/responses, controllers & routing, status codes, middleware, global exception handling, authentication/authorization configuration, Dependency Injection composition root, and OpenAPI/Swagger UI.
+- **ExaminationSystem.BLL (Business Logic Layer):**
+  Business service interfaces and implementations, business rules, input validation, Request/Response DTOs, entity-to-DTO mapping, and business exceptions.
+- **ExaminationSystem.DAL (Data Access Layer):**
+  SQL Server connection management (`IDbConnectionFactory` / `DbConnectionFactory`), repository interfaces and implementations, executing existing Stored Procedures via `Microsoft.Data.SqlClient`, and mapping database records to entities.
+- **ExaminationSystem.Models (Shared Models Layer):**
+  Database entities and strongly typed shared data models with no dependencies on other application layers.
+
+---
+
+## Project Dependency Diagram
+
+```text
+ExaminationSystem.API
+   ├──► ExaminationSystem.BLL
+   │       ├──► ExaminationSystem.DAL
+   │       │       └──► ExaminationSystem.Models
+   │       └──► ExaminationSystem.Models
+   └──► ExaminationSystem.DAL (Dependency Injection registration only)
+```
+
+Runtime request flow:
+
+```text
+Frontend → API Controller → Business Service Interface → Business Service
+         → Repository Interface → Repository → Stored Procedure → SQL Server
+```
+
+---
+
+## Team Responsibilities
+
+- **Alaa (Team Leader & Instructor Backend Developer):**
+  Shared backend architecture initialization, Instructor authentication, Question Bank, Questions & Choices management, Course instructor operations, Exam generation & management, and Instructor reports.
+- **Youstena (Student Backend Developer):**
+  Student authentication, Student profile, Student courses, Available exams, Start exam, Save/Submit exam answers, Exam correction, and Student results.
+- **Ahmed & Abdelfattah:**
+  Separate Frontend application consuming the REST APIs.
+
+---
+
+## Local Setup & Database Connection
+
+1. **Prerequisites:**
+   - [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+   - Visual Studio 2022 (v17.14+)
+   - Microsoft SQL Server with the `ExaminationSystem` database and Stored Procedures installed.
+
+2. **Configure the SQL Server Connection String (User Secrets):**
+   Do **not** commit real server names or credentials to `appsettings.json` or GitHub. Each team member configures their own local SQL Server instance using **.NET User Secrets**:
+
+   ```powershell
+   cd ExaminationSystem.API
+   dotnet user-secrets init
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=YOUR_LOCAL_SERVER;Database=ExaminationSystem;Trusted_Connection=True;TrustServerCertificate=True;"
+   ```
+
+   For example, with Windows Authentication on a local SQL Server instance:
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=ExaminationSystem;Trusted_Connection=True;TrustServerCertificate=True;"
+   ```
+
+   - `TrustServerCertificate=True` is for **local development only**.
+   - Alternatively, set the `ConnectionStrings__DefaultConnection` environment variable.
+   - Because User Secrets are stored outside the repository (`%APPDATA%\Microsoft\UserSecrets\`), Alaa and Youstena can each point to their own local SQL Server without merge conflicts.
+
+---
+
+## Build and Run
+
+From the solution root directory:
+
+```powershell
+dotnet restore
+dotnet build
+dotnet run --project ExaminationSystem.API
+```
+
+In the `Development` environment:
+- **OpenAPI JSON:** `http://localhost:5115/openapi/v1.json`
+- **Swagger UI:** `http://localhost:5115/swagger/index.html`
+
+---
+
+## Implemented Endpoints
+
+### `GET /api/courses`
+
+Temporary development-only integration smoke-test endpoint that retrieves all courses from SQL Server using `dbo.sp_Course_Select`.
+
+**Example Response (`200 OK`):**
+
+```json
+[
+  {
+    "courseID": 1,
+    "courseName": "C# Programming",
+    "description": "Introduction to C# and .NET"
+  }
+]
+```
+
+**Current Implementation Limitations:**
+- Authentication and Authorization (JWT) are not implemented yet.
+- `GET /api/courses` is unauthenticated for local development smoke testing only and should not be treated as production-ready.
+- Instructor, Student, Exam, Question, and Report endpoints are planned for upcoming phases.
+
+---
+
+## Git Collaboration Workflow
+
+- `main` — Protected integration branch with stable, reviewed code.
+- `feature/instructor-api` — Alaa's branch for Instructor features.
+- `feature/student-api` — Youstena's branch for Student features.
+
+Workflow:
+1. Pull the latest `main` before starting work.
+2. Create or work in your feature branch.
+3. Open a Pull Request into `main` for code review before merging.

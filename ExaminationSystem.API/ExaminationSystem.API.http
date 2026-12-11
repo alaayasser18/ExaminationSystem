@@ -1,0 +1,6 @@
+@ExaminationSystem.API_HostAddress = http://localhost:5115
+
+GET {{ExaminationSystem.API_HostAddress}}/api/courses
+Accept: application/json
+
+###

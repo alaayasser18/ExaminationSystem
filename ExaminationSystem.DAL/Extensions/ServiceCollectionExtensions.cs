@@ -1,0 +1,28 @@
+using ExaminationSystem.DAL.Data;
+using ExaminationSystem.DAL.Interfaces.Shared;
+using ExaminationSystem.DAL.Repositories.Shared;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ExaminationSystem.DAL.Extensions;
+
+/// <summary>
+/// Dependency injection registration extensions for the Data Access Layer (DAL).
+/// </summary>
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers Data Access Layer services and database infrastructure.
+    /// </summary>
+    /// <param name="services">The service collection to configure.</param>
+    /// <returns>The updated <see cref="IServiceCollection"/> for chaining.</returns>
+    public static IServiceCollection AddDataAccessServices(this IServiceCollection services)
+    {
+        // Singleton is safe because DbConnectionFactory only holds the connection string
+        // and creates a fresh, short-lived SqlConnection per CreateConnectionAsync call.
+        services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
+
+        services.AddScoped<ICourseRepository, CourseRepository>();
+
+        return services;
+    }
+}
