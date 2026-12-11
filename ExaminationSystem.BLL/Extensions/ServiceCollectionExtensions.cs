@@ -1,4 +1,6 @@
+using ExaminationSystem.BLL.Interfaces.Instructor;
 using ExaminationSystem.BLL.Interfaces.Shared;
+using ExaminationSystem.BLL.Services.Instructor;
 using ExaminationSystem.BLL.Services.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +19,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddBusinessServices(this IServiceCollection services)
     {
         services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<IInstructorAuthService, InstructorAuthService>();
 
         return services;
     }

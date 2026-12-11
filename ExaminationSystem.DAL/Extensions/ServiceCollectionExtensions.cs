@@ -1,5 +1,7 @@
 using ExaminationSystem.DAL.Data;
+using ExaminationSystem.DAL.Interfaces.Instructor;
 using ExaminationSystem.DAL.Interfaces.Shared;
+using ExaminationSystem.DAL.Repositories.Instructor;
 using ExaminationSystem.DAL.Repositories.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +24,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
 
         services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IInstructorAuthRepository, InstructorAuthRepository>();
 
         return services;
     }
