@@ -15,7 +15,7 @@ Backend REST API for the **ITI Online Examination System**, built with **ASP.NET
 - **Data Access:** ADO.NET (`Microsoft.Data.SqlClient` `6.1.8`) + Existing Stored Procedures
 - **API Documentation:** `Microsoft.AspNetCore.OpenApi` (`9.0.23`) + Swagger UI (`Swashbuckle.AspNetCore.SwaggerUI` `9.0.6`)
 - **DI / Configuration Abstractions:** `Microsoft.Extensions.DependencyInjection.Abstractions` (`9.0.21`), `Microsoft.Extensions.Configuration.Abstractions` (`9.0.21`)
-- **IDE:** Visual Studio 2022
+- **IDE:** Visual Studio 2022                        
 - **Version Control:** Git & GitHub
 
 ---
@@ -312,6 +312,163 @@ If an existing instructor has no assigned courses (e.g. `GET /api/instructor/12/
 1. Run `dotnet run --project ExaminationSystem.API`.
 2. Open `http://localhost:5115/swagger/index.html`.
 3. Expand `GET /api/instructor/{instructorId}/courses`, click **Try it out**, and test with `1`, `2`, `12` (`[]`), `99999` (`404`), and `0` (`400`).
+
+---
+
+### `GET /api/instructor/{instructorId}/courses/{courseId}/overview`
+
+Retrieves course overview metrics (description, enrolled student count, exam count, and question count) for a course assigned to the specified instructor, backed by `dbo.sp_Instructor_Course_Overview`.
+
+#### Example Response (`200 OK`)
+
+```json
+{
+  "courseId": 1,
+  "courseName": "C# Programming Fundamentals",
+  "description": "Learn C# syntax, variables, control structures, methods, and object-oriented programming.",
+  "numberOfStudents": 30,
+  "numberOfExams": 5,
+  "numberOfQuestions": 100
+}
+```
+
+#### HTTP Status Codes
+
+- `200 OK` — Returns the course overview (including `0` counts when applicable).
+- `400 Bad Request` — Invalid or non-positive `instructorId` or `courseId`.
+- `403 Forbidden` — Course is not assigned to the specified instructor.
+- `404 Not Found` — Instructor or course does not exist.
+- `500 Internal Server Error` — Unexpected application or database error (`ProblemDetails`).
+
+---
+
+### `GET /api/instructor/{instructorId}/courses/{courseId}/students`
+
+Retrieves all enrolled students, their latest or exam-specific attempts, performance statistics, and score distribution for a course assigned to the specified instructor, backed by `dbo.sp_Instructor_Course_Students_Grades`.
+
+#### Query Parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `examId` | `int?` | No | Optional positive exam ID. When omitted, selects each student's latest recorded attempt in the course (`StartTime DESC, ExamID DESC`). When supplied, filters attempts to that exam while retaining enrolled students without attempts. |
+
+#### Student Status Definitions
+
+- `NotStarted` — No exam attempt exists in the selected scope.
+- `InProgress` — An attempt exists (`StartTime` set) but has not been submitted (`SubmitTime` is `null`).
+- `Submitted` — An attempt has been submitted (`SubmitTime` set) but has no score (`Score` is `null`).
+- `Completed` — An attempt has been submitted and has a non-null `Score` (`Result` is `"Pass"` for `>= 60`, `"Fail"` for `< 60`).
+
+#### Statistics & Score Distribution Rules
+
+- `passMark` is `60` (`60%`).
+- `enrolledStudents` = total enrolled students returned; `tookExam` = students with non-null `examId`; `gradedStudents` = `Completed` attempts with non-null `score`.
+- `averageScore` and `passRate` are rounded to 2 decimal places (`null` when `gradedStudents == 0`).
+- `scoreDistribution` always returns 5 fixed buckets (`0-59`, `60-69`, `70-79`, `80-89`, `90-100`) using exact numeric boundaries (`[0,60)`, `[60,70)`, `[70,80)`, `[80,90)`, `[90,100]`) for graded students only.
+
+#### HTTP Status Codes
+
+- `200 OK` — Returns statistics, score distribution, and enrolled students.
+- `400 Bad Request` — Invalid or non-positive `instructorId`, `courseId`, or `examId`.
+- `403 Forbidden` — Course is not assigned to the specified instructor.
+- `404 Not Found` — Instructor, course, or `examId` (within the course) does not exist.
+- `500 Internal Server Error` — Unexpected application or database error (`ProblemDetails`).
+
+#### Local Swagger Testing
+
+1. Run `dotnet run --project ExaminationSystem.API`.
+2. Open `http://localhost:5115/swagger/index.html`.
+3. Test `GET /api/instructor/{instructorId}/courses/{courseId}/overview` and `GET /api/instructor/{instructorId}/courses/{courseId}/students` with `instructorId=2`, `courseId=1`, and optional `examId=24`.
+
+---
+
+### `GET /api/instructor/{instructorId}/exams/{examId}/students/{studentId}/answers`
+
+Retrieves the complete question-by-question answer review for a student's **submitted and graded** exam attempt.
+
+> **Security & Demonstration Note:** Teaching-assignment validation is business-scope validation only; JWT/secure authorization is not implemented yet. Model answers are never fetched or returned unless the instructor's teaching assignment and the student's completed attempt are verified first.
+
+#### Route Parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `instructorId` | `int` | Yes | Positive integer identifying the instructor. |
+| `examId` | `int` | Yes | Positive integer identifying the exam. |
+| `studentId` | `int` | Yes | Positive integer identifying the student. |
+
+#### Review Eligibility & Stored Procedure Dependencies
+
+1. `dbo.sp_select_instructor` — Verifies instructor exists (`404` if missing).
+2. `dbo.sp_Exam_Select` — Verifies exam exists and retrieves `Title` and `CourseID` (`404` if missing).
+3. `dbo.sp_Teaches_Select` — Verifies the exam's course is assigned to the instructor (`403` if not).
+4. `dbo.sp_select_student` & `dbo.sp_Student_Course_Select` — Verifies student exists and is enrolled in the course (`404` if not).
+5. `dbo.sp_Student_Exam_Select` — Verifies attempt exists (`404` if missing) and both `SubmitTime` and `Score` are non-null (`409` if unsubmitted or ungraded).
+6. **Only after eligibility passes:**
+   - `dbo.sp_Report_ExamQuestions` — Retrieves all exam questions (ordered by `QuestionType, QuestionID`) and MCQ choices.
+   - `dbo.sp_Exam_Question_Select` — Retrieves `ModelAnswer` for each question in the exam.
+   - `dbo.sp_Student_Exam_Question_Select` — Retrieves `StudentAnswer` and authoritative `Grade` for this student and exam.
+
+#### Question, Choice & Answer Normalization Rules
+
+- **MCQ:** Choices are returned ordered by `ChoiceID` (`"1"`..`"4"`).
+- **TF:** Always returns two logical choices: `"True"` and `"False"`. Stored `"T"`/`"True"` normalize to `"True"`, and `"F"`/`"False"` normalize to `"False"`.
+- **Unanswered Questions:** Blank or missing answers normalize to `studentAnswer: null`, `status: "Unanswered"`, `isCorrect: false`, all choices `isSelected: false`, and preserve the stored nullable `grade` while still including the question in `questions` and identifying `correctAnswer`.
+- **Overall Result:** `totalQuestions` = actual `Exam_Question` count; `correctAnswers + incorrectAnswers + unansweredQuestions == totalQuestions`; `score` = persisted `Student_Exam.Score`.
+
+#### HTTP Status Codes
+
+- `200 OK` — Complete answer review.
+- `400 Bad Request` — Zero, negative, malformed, or overflowing route IDs.
+- `403 Forbidden` — Exam's course is not assigned to the specified instructor.
+- `404 Not Found` — Instructor, exam, student, enrollment, or exam attempt not found.
+- `409 Conflict` — Attempt exists but has not been submitted or graded yet.
+- `500 Internal Server Error` — Unexpected application, database, or data-integrity failure (`ProblemDetails`).
+
+#### Local Swagger Testing
+
+1. Run `dotnet run --project ExaminationSystem.API`.
+2. Open `http://localhost:5115/swagger/index.html`.
+3. Expand `GET /api/instructor/{instructorId}/exams/{examId}/students/{studentId}/answers` and test with `instructorId=2`, `examId=24`, `studentId=1` (`404` when no attempt exists, `200` when a completed attempt exists), and `instructorId=1` (`403`).
+4. **Live Testing Limitation:** While `dbo.Student_Exam` has zero rows, live tests verify `400`/`403`/`404` and error safety; `200` mapping and `409` conflict logic are verified via isolated `.NET 9` tests.
+
+---
+
+### Instructor Exams Management (Task 05)
+
+- `GET /api/instructor/{instructorId}/courses/{courseId}/exams` — Lists course exams with `attemptsCount`, `canEdit`, `canDelete`, `availableMcqCount`, and `availableTfCount`.
+- `POST /api/instructor/{instructorId}/courses/{courseId}/exams` — Generates an atomic randomized exam (`6` MCQ, `4` TF; defaults: `"{CourseName} Exam"`, `60` mins) via `dbo.sp_Exam_Generate`; returns `201 Created` (`409` if insufficient questions).
+- `GET /api/instructor/{instructorId}/exams/{examId}/questions` — Returns exam metadata, questions, choices with `isCorrect`, and per-question graded attempt performance (`null` percentage when `gradedAttemptsCount == 0`).
+- `PUT /api/instructor/{instructorId}/exams/{examId}` — Updates `title` and `duration` via `dbo.sp_Exam_Update` (`409` if attempts exist).
+- `DELETE /api/instructor/{instructorId}/exams/{examId}` — Deletes an exam via `dbo.sp_Exam_Delete` (`204 No Content`, `409` if attempts exist).
+
+---
+
+### Instructor Question Bank Management (Task 06)
+
+- `GET /api/instructor/{instructorId}/courses/{courseId}/questions` — Lists all course questions (`totalQuestions`, `mcqCount`, `tfCount`, choices with `isCorrect`, `isUsedInExam`, `canEdit`, `canDelete`).
+- `POST /api/instructor/{instructorId}/courses/{courseId}/questions` — Atomically creates an MCQ (4 distinct nonblank choices `1`–`4`) or TF (`True`/`False`) question inside a `SqlTransaction` (`201 Created`).
+- `PUT /api/instructor/{instructorId}/questions/{questionId}` — Atomically updates question text, choices, and correct answer (`200 OK`); rejects type changes (`400`) and questions used in any exam (`409`).
+- `DELETE /api/instructor/{instructorId}/questions/{questionId}` — Deletes an unused question and its choices via `dbo.sp_Question_Delete` (`204 No Content`, `409` if used in any exam).
+
+---
+
+### Instructor Course Topics & Logout (Task 07)
+
+#### `GET /api/instructor/{instructorId}/courses/{courseId}/topics`
+
+Read-only endpoint returning all topics associated with the specified course using `dbo.sp_Course_Topic_Select` and `dbo.sp_Topic_Select` (no N+1 queries).
+
+- `200 OK` — `{ "courseId", "totalTopics", "topics": [{ "topicId", "topicName" }] }` (returns `totalTopics: 0, topics: []` if none).
+- `400 Bad Request` — Invalid or non-positive IDs.
+- `403 Forbidden` — Course is not assigned to the instructor.
+- `404 Not Found` — Instructor or course does not exist.
+
+#### Instructor Logout (Client-Side Flow)
+
+`POST /api/instructor/login` is **stateless** (no JWT, cookies, or server-side session). Therefore, no server-side logout endpoint is needed. When the instructor clicks **Logout**, the frontend must:
+1. Clear stored instructor profile data (`localStorage` / `sessionStorage` / app state).
+2. Clear authentication state and cached course/workspace data.
+3. Redirect to the Login page and ensure protected routes guard against unauthenticated access (including browser Back/Forward navigation).
 
 ---
 
