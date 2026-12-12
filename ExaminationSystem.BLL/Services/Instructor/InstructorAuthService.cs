@@ -2,20 +2,29 @@ using ExaminationSystem.BLL.DTOs.Instructor.Requests;
 using ExaminationSystem.BLL.DTOs.Instructor.Responses;
 using ExaminationSystem.BLL.Interfaces.Instructor;
 using ExaminationSystem.DAL.Interfaces.Instructor;
+using ExaminationSystem.DAL.Interfaces.Shared;
 
 namespace ExaminationSystem.BLL.Services.Instructor;
 
 /// <summary>
-/// Business service for name-based instructor identification.
+/// Business service for instructor identification by ID and name, enriched with department and branch profile details.
 /// </summary>
 public sealed class InstructorAuthService : IInstructorAuthService
 {
     private const int MaxInstructorNameLength = 100;
+    private const string InvalidCredentialsMessage = "Invalid Instructor ID or name.";
     private readonly IInstructorAuthRepository _instructorAuthRepository;
+    private readonly IDepartmentRepository _departmentRepository;
+    private readonly IBranchRepository _branchRepository;
 
-    public InstructorAuthService(IInstructorAuthRepository instructorAuthRepository)
+    public InstructorAuthService(
+        IInstructorAuthRepository instructorAuthRepository,
+        IDepartmentRepository departmentRepository,
+        IBranchRepository branchRepository)
     {
         _instructorAuthRepository = instructorAuthRepository;
+        _departmentRepository = departmentRepository;
+        _branchRepository = branchRepository;
     }
 
     /// <inheritdoc />
@@ -26,6 +35,11 @@ public sealed class InstructorAuthService : IInstructorAuthService
         if (request is null)
         {
             return InstructorLoginResult.InvalidRequest("Request body is required.");
+        }
+
+        if (!request.InstructorId.HasValue || request.InstructorId.Value <= 0)
+        {
+            return InstructorLoginResult.InvalidRequest("InstructorId must be a positive integer.");
         }
 
         if (string.IsNullOrWhiteSpace(request.InstructorName))
@@ -40,43 +54,30 @@ public sealed class InstructorAuthService : IInstructorAuthService
                 $"InstructorName must not exceed {MaxInstructorNameLength} characters after trimming.");
         }
 
-        if (request.InstructorId.HasValue && request.InstructorId.Value <= 0)
-        {
-            return InstructorLoginResult.InvalidRequest("InstructorId must be greater than zero when provided.");
-        }
-
         var matches = await _instructorAuthRepository.GetByNameAsync(trimmedName, cancellationToken);
-        if (matches.Count == 0)
+        var matched = matches.FirstOrDefault(i => i.InstructorID == request.InstructorId.Value);
+
+        if (matched is null)
         {
-            return InstructorLoginResult.NotFound("No instructor matching the specified name was found.");
+            return InstructorLoginResult.NotFound(InvalidCredentialsMessage);
         }
 
-        if (request.InstructorId.HasValue)
+        var department = await _departmentRepository.GetByIdAsync(matched.DepartmentID, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Department {matched.DepartmentID} referenced by Instructor {matched.InstructorID} was not found.");
+
+        var branch = await _branchRepository.GetByIdAsync(department.BranchID, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Branch {department.BranchID} referenced by Department {department.DepartmentID} was not found.");
+
+        return InstructorLoginResult.Success(new InstructorLoginResponseDto
         {
-            // Disambiguate strictly within the records returned by the name-based stored procedure.
-            var selected = matches.FirstOrDefault(i => i.InstructorID == request.InstructorId.Value);
-            if (selected is null)
-            {
-                return InstructorLoginResult.NotFound(
-                    "No instructor matching both the specified name and InstructorId was found.");
-            }
-
-            return InstructorLoginResult.Success(MapToDto(selected));
-        }
-
-        if (matches.Count == 1)
-        {
-            return InstructorLoginResult.Success(MapToDto(matches[0]));
-        }
-
-        var candidates = matches.Select(MapToDto).ToList();
-        return InstructorLoginResult.Ambiguous(candidates);
+            InstructorId = matched.InstructorID,
+            InstructorName = matched.InstructorName,
+            DepartmentId = department.DepartmentID,
+            DepartmentName = department.DepartmentName,
+            BranchId = branch.BranchID,
+            BranchName = branch.BranchName
+        });
     }
-
-    private static InstructorLoginResponseDto MapToDto(Models.Entities.Instructor instructor) => new()
-    {
-        InstructorId = instructor.InstructorID,
-        InstructorName = instructor.InstructorName,
-        DepartmentId = instructor.DepartmentID
-    };
 }
