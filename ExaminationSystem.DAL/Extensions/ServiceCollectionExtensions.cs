@@ -28,6 +28,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<IInstructorAuthRepository, InstructorAuthRepository>();
         services.AddScoped<IInstructorCourseRepository, InstructorCourseRepository>();
+        services.AddScoped<IInstructorCourseWorkspaceRepository, InstructorCourseWorkspaceRepository>();
+        services.AddScoped<IInstructorStudentAnswersRepository, InstructorStudentAnswersRepository>();
+        services.AddScoped<IInstructorExamsRepository, InstructorExamsRepository>();
+        services.AddScoped<IInstructorQuestionBankRepository, InstructorQuestionBankRepository>();
+        services.AddScoped<IInstructorCourseTopicsRepository, InstructorCourseTopicsRepository>();
 
         return services;
     }

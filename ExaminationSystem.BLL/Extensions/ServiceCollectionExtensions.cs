@@ -21,6 +21,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<IInstructorAuthService, InstructorAuthService>();
         services.AddScoped<IInstructorCourseService, InstructorCourseService>();
+        services.AddScoped<IInstructorCourseWorkspaceService, InstructorCourseWorkspaceService>();
+        services.AddScoped<IInstructorStudentAnswersService, InstructorStudentAnswersService>();
+        services.AddScoped<IInstructorExamsService, InstructorExamsService>();
+        services.AddScoped<IInstructorQuestionBankService, InstructorQuestionBankService>();
+        services.AddScoped<IInstructorCourseTopicsService, InstructorCourseTopicsService>();
 
         return services;
     }
