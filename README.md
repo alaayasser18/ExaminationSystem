@@ -201,77 +201,32 @@ Temporary development-only integration smoke-test endpoint that retrieves all co
 
 ### `POST /api/instructor/login`
 
-Name-based instructor identification endpoint backed by `dbo.sp_Instructor_Login`.
+Identifies an instructor using both `instructorId` and `instructorName`, and returns the complete instructor profile (including department and branch details) for the My Courses frontend.
 
-> **Academic Demonstration Limitation:** This endpoint identifies an instructor by name (with optional `instructorId` disambiguation) for local academic demonstration only. It does **not** verify passwords, issue JWT tokens, or enforce authorization.
+> **Academic Demonstration Limitation:** This endpoint verifies `instructorId` and `instructorName` against the database for local academic demonstration only. It does **not** verify passwords, issue JWT tokens, or enforce secure authorization.
 
 #### Request Body
 
+Both properties are **required**:
+
 | Field | Type | Required | Description |
 |---|---|---|---|
+| `instructorId` | `int` | Yes | Positive integer identifying the instructor (`>= 1`). |
 | `instructorName` | `string` | Yes | Instructor name (trimmed; 1–100 characters after trimming). |
-| `instructorId` | `int?` | No | Optional positive integer used to disambiguate duplicate instructor names. |
 
-#### Scenario A — Unique Instructor (`200 OK`)
+#### Required Stored Procedures
 
-Request:
-```json
-{
-  "instructorName": "Aya"
-}
-```
+- `dbo.sp_Instructor_Login` — Looks up all instructors matching `instructorName` (case-insensitive per database collation).
+- `dbo.sp_Select_Department` — Retrieves `DepartmentName` and `BranchID` for the matched instructor's `DepartmentID`.
+- `dbo.sp_Select_Branch` — Retrieves `BranchName` for the department's `BranchID`.
 
-Response (`200 OK`):
-```json
-{
-  "instructorId": 12,
-  "instructorName": "Aya",
-  "departmentId": 13
-}
-```
-
-#### Scenario B — Duplicate Instructor Names (`409 Conflict`)
-
-When multiple instructors share the same name, the API returns RFC 7807 `ProblemDetails` with a `candidates` extension array:
+#### Example Request & Response (`200 OK`)
 
 Request:
 ```json
 {
+  "instructorId": 6,
   "instructorName": "Rami"
-}
-```
-
-Response (`409 Conflict`):
-```json
-{
-  "title": "Multiple instructors found",
-  "status": 409,
-  "detail": "Please select the correct instructor.",
-  "instance": "/api/instructor/login",
-  "candidates": [
-    {
-      "instructorId": 1,
-      "instructorName": "Rami",
-      "departmentId": 1
-    },
-    {
-      "instructorId": 6,
-      "instructorName": "Rami",
-      "departmentId": 4
-    }
-  ]
-}
-```
-
-#### Scenario C — Resolve Duplicate Name (`200 OK`)
-
-The frontend prompts the user to pick one candidate and resends the request with `instructorId` (the backend verifies that `instructorId` belongs to the matching name results from `dbo.sp_Instructor_Login`):
-
-Request:
-```json
-{
-  "instructorName": "Rami",
-  "instructorId": 6
 }
 ```
 
@@ -280,23 +235,30 @@ Response (`200 OK`):
 {
   "instructorId": 6,
   "instructorName": "Rami",
-  "departmentId": 4
+  "departmentId": 4,
+  "departmentName": "Enterprise .NET",
+  "branchId": 1,
+  "branchName": "Smart Village"
 }
 ```
 
 #### HTTP Status Codes
 
-- `200 OK` — Instructor uniquely identified (or resolved via `instructorId`).
-- `400 Bad Request` — Missing, empty, whitespace-only, or >100-character `instructorName`, `instructorId <= 0`, or malformed JSON.
-- `404 Not Found` — No instructor matches `instructorName`, or `instructorId` does not match any candidate for that name.
-- `409 Conflict` — Multiple instructors match `instructorName`; `candidates` extension lists all matching records.
-- `500 Internal Server Error` — Unexpected application or database error (`ProblemDetails`).
+- `200 OK` — `instructorId` and `instructorName` match the same instructor record; returns the full profile.
+- `400 Bad Request` — Missing, `null`, `0`, negative, fractional, or out-of-range `instructorId`; missing, `null`, empty, whitespace-only, or >100-character `instructorName`; or malformed JSON.
+- `404 Not Found` — No instructor matches both `instructorId` and `instructorName` (`"Invalid Instructor ID or name."`).
+- `500 Internal Server Error` — Unexpected application, database, or data integrity error (`ProblemDetails`).
+
+#### My Courses Frontend Integration Flow
+
+1. Frontend calls `POST /api/instructor/login` with `{ "instructorId", "instructorName" }` to obtain the instructor profile (`instructorId`, `instructorName`, `departmentId`, `departmentName`, `branchId`, `branchName`).
+2. Frontend calls `GET /api/instructor/{instructorId}/courses` to populate the assigned courses sidebar, course cards, descriptions, and enrolled student counts.
 
 #### Local Swagger Testing
 
 1. Run `dotnet run --project ExaminationSystem.API`.
 2. Open `http://localhost:5115/swagger/index.html`.
-3. Expand `POST /api/instructor/login`, click **Try it out**, and test with `"Aya"` (`200`), `"Rami"` (`409`), and `"Rami"` + `6` (`200`).
+3. Expand `POST /api/instructor/login`, click **Try it out**, and test with `{ "instructorId": 6, "instructorName": "Rami" }` (`200`) and `{ "instructorId": 1, "instructorName": "Aya" }` (`404`).
 
 ---
 

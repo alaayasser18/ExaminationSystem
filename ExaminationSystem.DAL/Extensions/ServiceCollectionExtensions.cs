@@ -24,6 +24,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
 
         services.AddScoped<ICourseRepository, CourseRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<IInstructorAuthRepository, InstructorAuthRepository>();
         services.AddScoped<IInstructorCourseRepository, InstructorCourseRepository>();
 

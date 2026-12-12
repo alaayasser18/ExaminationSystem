@@ -1,17 +1,22 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ExaminationSystem.BLL.DTOs.Instructor.Requests;
 
 /// <summary>
-/// Request payload for name-based instructor identification.
+/// Request payload for instructor identification using both ID and name.
 /// </summary>
 public sealed class InstructorLoginRequestDto
 {
     /// <summary>
-    /// Required instructor name (trimmed; maximum 100 UTF-16 code units).
+    /// Required positive instructor identifier.
     /// </summary>
-    public string? InstructorName { get; set; }
+    [Required(ErrorMessage = "InstructorId is required.")]
+    [Range(1, int.MaxValue, ErrorMessage = "InstructorId must be a positive integer.")]
+    public int? InstructorId { get; set; }
 
     /// <summary>
-    /// Optional instructor ID used to disambiguate when multiple instructors share the same name.
+    /// Required instructor name (trimmed; maximum 100 UTF-16 code units after trimming).
     /// </summary>
-    public int? InstructorId { get; set; }
+    [Required(AllowEmptyStrings = false, ErrorMessage = "InstructorName is required.")]
+    public string? InstructorName { get; set; }
 }
