@@ -9,6 +9,17 @@ builder.Services.AddDataAccessServices();
 builder.Services.AddBusinessServices();
 builder.Services.AddProblemDetails();
 
+const string FrontendCorsPolicy = "FrontendDevOrigin";
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(FrontendCorsPolicy, policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -26,6 +37,8 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/openapi/v1.json", "ExaminationSystem API v1");
     });
 }
+
+app.UseCors(FrontendCorsPolicy);
 
 app.UseHttpsRedirection();
 
