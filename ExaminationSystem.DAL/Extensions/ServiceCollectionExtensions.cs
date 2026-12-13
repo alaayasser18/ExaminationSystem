@@ -1,8 +1,10 @@
 using ExaminationSystem.DAL.Data;
 using ExaminationSystem.DAL.Interfaces.Instructor;
 using ExaminationSystem.DAL.Interfaces.Shared;
+using ExaminationSystem.DAL.Interfaces.Student;
 using ExaminationSystem.DAL.Repositories.Instructor;
 using ExaminationSystem.DAL.Repositories.Shared;
+using ExaminationSystem.DAL.Repositories.Student;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ExaminationSystem.DAL.Extensions;
@@ -33,6 +35,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInstructorExamsRepository, InstructorExamsRepository>();
         services.AddScoped<IInstructorQuestionBankRepository, InstructorQuestionBankRepository>();
         services.AddScoped<IInstructorCourseTopicsRepository, InstructorCourseTopicsRepository>();
+
+        services.AddScoped<IStudentAuthRepository, StudentAuthRepository>();
+        services.AddScoped<IStudentCoursesRepository, StudentCoursesRepository>();
+        services.AddScoped<IStudentExamsRepository, StudentExamsRepository>();
+        services.AddScoped<IStudentResultsRepository, StudentResultsRepository>();
 
         return services;
     }
